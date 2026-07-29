@@ -1,27 +1,61 @@
 import { setUser,readConfig } from './config';
-type CommandHandler = (cmdName: string, ...args: string[]) => void;
+import { createUser, getUserByName } from './lib/db/queries/user';
 
-export function handlerLogin(cmdName: string, ...args: string[]){
-    if(args.length == 0){
-        throw new Error("No username provided for login command");
-    }
-    const cfg = readConfig();
-    setUser(cfg, args[0]);
-    console.log(`User ${args[0]} logged in successfully`);
-}
+type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
 
 export type CommandsRegistry = {
     [cmdName: string]: CommandHandler;
 }
 
-export function registerCommand(registry: CommandsRegistry, cmdName: string, handler: CommandHandler){
+
+
+export async function registerCommand(registry: CommandsRegistry, cmdName: string, handler: CommandHandler){
     registry[cmdName] = handler;
 }
 
-export function runCommand(registry: CommandsRegistry, cmdName: string, ...args: string[]){
+export async function runCommand(registry: CommandsRegistry, cmdName: string, ...args: string[]){
     const handler = registry[cmdName];
     if(!handler){
         throw new Error(`Command ${cmdName} not found`);
     }
-    handler(cmdName, ...args);
+    await handler(cmdName, ...args);
 }
+
+export async function handlerLogin(cmdName: string, ...args: string[]){
+    if(args.length == 0){
+        throw new Error("No username provided for login command");
+    }
+
+    const userName = args[0];
+    const user = await getUserByName(userName);
+
+    if(!user){
+        throw new Error(`User ${userName} does not exist`);
+    }
+
+
+    const cfg = readConfig();
+    setUser(cfg, userName);
+
+    console.log(`User ${userName} logged in successfully`);
+}
+
+export async function handlerRegister(cmdName: string, ...args: string[]){
+    if(args.length == 0){
+        throw new Error("No username provided for register command");
+    }
+    const userName = args[0];
+    const existingUser = await getUserByName(userName);
+
+    if(existingUser){
+        throw new Error(`User ${userName} already exists`);
+    }
+    const newUser = await createUser(userName);
+
+    const cfg = readConfig();
+    setUser(cfg, userName);
+    console.log(`User ${newUser.name} created successfully`);
+
+
+}
+

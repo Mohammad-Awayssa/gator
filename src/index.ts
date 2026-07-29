@@ -1,12 +1,20 @@
-import { setUser,readConfig } from './config';
-import { CommandsRegistry, handlerLogin, registerCommand, runCommand } from './commands';
-function main() {
+import { setUser,readConfig } from './config.js';
+import { 
+    CommandsRegistry, 
+    handlerLogin, 
+    handlerRegister, 
+    registerCommand, 
+    runCommand 
+} from './commands.js';
+
+async function main() {
 
     try{
         const registry: CommandsRegistry = {};
 
-        registerCommand(registry, 'login', handlerLogin);
-        
+        await registerCommand(registry, 'login', handlerLogin);
+        await registerCommand(registry, 'register', handlerRegister);
+
         const args = process.argv.slice(2);
 
         if(args.length == 0){
@@ -15,7 +23,9 @@ function main() {
         }
         const cmdName = args[0];
         const cmdArgs = args.slice(1);
-        runCommand(registry, cmdName, ...cmdArgs);
+        await runCommand(registry, cmdName, ...cmdArgs);
+
+        process.exit(0);
     }
     catch(err){
         console.error(`Error: ${err.message}`);
