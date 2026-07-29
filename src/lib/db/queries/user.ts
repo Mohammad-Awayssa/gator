@@ -15,3 +15,13 @@ export async function getUserByName(name: string) {
 
     return user;
 }
+
+export async function deleteAllUsers() {
+    const result = await db.delete(users);
+    return result;
+}
+
+export async function getUsers() {
+    const allUsers = await db.select().from(users);
+    return allUsers;
+}

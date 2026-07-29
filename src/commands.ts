@@ -1,5 +1,5 @@
 import { setUser,readConfig } from './config';
-import { createUser, getUserByName } from './lib/db/queries/user';
+import { createUser, deleteAllUsers, getUserByName, getUsers } from './lib/db/queries/user';
 
 type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
 
@@ -55,7 +55,25 @@ export async function handlerRegister(cmdName: string, ...args: string[]){
     const cfg = readConfig();
     setUser(cfg, userName);
     console.log(`User ${newUser.name} created successfully`);
+}
 
+export async function handlerReset(cmdName: string, ...args: string[]){
+    await deleteAllUsers();
+    console.log("Database users deleted successfully");
+}   
 
+export async function handlerUsers(cmdName: string, ...args: string[]){
+    const allusers = await getUsers();
+
+    const cfg = readConfig();
+
+    for (const user of allusers){
+        if(user.name === cfg.currentUserName){
+            console.log(`* ${user.name} (current)`);
+        }
+        else{
+            console.log(`* ${user.name}`);
+        }
+    }
 }
 

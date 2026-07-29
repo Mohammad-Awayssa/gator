@@ -3,6 +3,8 @@ import {
     CommandsRegistry, 
     handlerLogin, 
     handlerRegister, 
+    handlerReset,
+    handlerUsers,
     registerCommand, 
     runCommand 
 } from './commands.js';
@@ -14,7 +16,9 @@ async function main() {
 
         await registerCommand(registry, 'login', handlerLogin);
         await registerCommand(registry, 'register', handlerRegister);
-
+        await registerCommand(registry, 'reset', handlerReset);
+        await registerCommand(registry, 'users', handlerUsers);
+        
         const args = process.argv.slice(2);
 
         if(args.length == 0){
