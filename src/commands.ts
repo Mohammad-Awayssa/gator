@@ -1,6 +1,7 @@
 import { setUser,readConfig } from './config';
-import { createUser, deleteAllUsers, getUserByName, getUsers } from './lib/db/queries/user';
+import { createUser, deleteAllUsers, getUserByName, getUsers } from './lib/db/queries/user.js';
 import {fetchFeed} from './rss.js';
+import { createFeed,getFeeds } from './lib/db/queries/feed.js';
 
 type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
 
@@ -81,5 +82,42 @@ export async function handlerUsers(cmdName: string, ...args: string[]){
 export async function handlerAgg(cmdName: string, ...args: string[]){
     const feed = await fetchFeed("https://www.wagslane.dev/index.xml");
     console.log(JSON.stringify(feed, null, 2));
+}
+
+export async function handlerAddFeed(cmdName: string, ...args: string[]){
+    if(args.length < 2){
+        throw new Error("Usage: addfeed <name> <url>");
+    }
+
+    const name = args[0];
+    const url = args[1];
+
+    const cfg = readConfig();
+    const user = await getUserByName(cfg.currentUserName || "");
+
+    if(!user){
+        throw new Error("No user logged in. Please login first.");
+    }
+
+    const feed = await createFeed(name, url, user.id);
+    printFeed(feed,user);
+
+}
+
+export function printFeed(feed: any, user: any){
+    console.log(`Feed added successfully for user ${user.name}:`);
+    console.log(`* Name: ${feed.name}`);
+    console.log(`* URL: ${feed.url}`);
+    console.log(`* User ID: ${feed.user_id}`);
+}
+
+export async function handlerFeeds(cmdName: string, ...args: string[]){
+    const allFeeds = await getFeeds();
+
+    for (const feed of allFeeds){
+        console.log(`* Name: ${feed.name}`);
+        console.log(`  URL: ${feed.url}`);
+        console.log(`  User: ${feed.userName}`);
+    }
 }
 
