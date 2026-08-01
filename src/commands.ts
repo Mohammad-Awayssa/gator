@@ -1,7 +1,7 @@
 import { setUser,readConfig } from './config';
 import { createUser, deleteAllUsers, getUserByName, getUsers } from './lib/db/queries/user.js';
 import {fetchFeed} from './rss.js';
-import { createFeed,getFeeds } from './lib/db/queries/feed.js';
+import { createFeed,createFeedFollow,getFeedByURL,getFeeds, getFeedFollowsForUser } from './lib/db/queries/feed.js';
 
 type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
 
@@ -100,7 +100,11 @@ export async function handlerAddFeed(cmdName: string, ...args: string[]){
     }
 
     const feed = await createFeed(name, url, user.id);
-    printFeed(feed,user);
+
+    const follow = await createFeedFollow(user.id, feed.id);
+
+    console.log(`Feed: ${follow.feedName}`);
+    console.log(`User: ${follow.userName}`);
 
 }
 
@@ -121,3 +125,43 @@ export async function handlerFeeds(cmdName: string, ...args: string[]){
     }
 }
 
+export async function handlerFollowFeed(cmdName: string, ...args: string[]){
+    if(args.length < 1){
+        throw new Error("Usage: followfeed <feed_url>");
+    }
+
+    const cfg = readConfig();
+    const user = await getUserByName(cfg.currentUserName || "");
+    if(!user){
+        throw new Error("No user logged in. Please login first.");
+    }
+
+    const feed = await getFeedByURL(args[0]);
+
+    if(!feed){
+        throw new Error(`Feed with URL ${args[0]} does not exist`);
+    }
+
+    const follow = await createFeedFollow(user.id, feed.id);
+
+    console.log(`Feed: ${follow.feedName}`);
+    console.log(`User: ${follow.userName}`);
+
+}
+
+
+export async function handlerFollowing(cmdName: string, ...args: string[]){
+    const cfg = readConfig();
+    const user = await getUserByName(cfg.currentUserName || "");
+
+    if(!user){
+        throw new Error("No user logged in. Please login first.");
+    }
+
+    const follows = await getFeedFollowsForUser(user.id);
+    
+    for(const follow of follows){
+        console.log(follow.feedName);
+    }
+
+}

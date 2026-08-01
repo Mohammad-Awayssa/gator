@@ -9,7 +9,9 @@ import {
     handlerAddFeed,
     handlerFeeds,
     registerCommand, 
-    runCommand 
+    runCommand, 
+    handlerFollowFeed,
+    handlerFollowing
 } from './commands.js';
 
 
@@ -25,7 +27,9 @@ async function main() {
         await registerCommand(registry, 'agg', handlerAgg);
         await registerCommand(registry, 'addfeed', handlerAddFeed);
         await registerCommand(registry, 'feeds', handlerFeeds);
-        
+        await registerCommand(registry, 'follow', handlerFollowFeed);
+        await registerCommand(registry, 'following', handlerFollowing);
+
         const args = process.argv.slice(2);
 
         if(args.length == 0){

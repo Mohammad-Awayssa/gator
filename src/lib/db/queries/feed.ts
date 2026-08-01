@@ -1,5 +1,5 @@
 import { db } from '..';
-import { feeds, users } from '../schema';
+import { feedFollows, feeds, users } from '../schema';
 
 import { eq } from 'drizzle-orm';
 
@@ -18,6 +18,60 @@ export async function getFeeds(){
         })
         .from(feeds)
         .innerJoin(users, eq(feeds.user_id, users.id));
+
+    return result;
+}
+
+export async function getFeedByURL(url: string) {
+    const [feed] = await db
+        .select()
+        .from(feeds)
+        .where(eq(feeds.url, url));
+
+    return feed;
+}
+
+export async function createFeedFollow(userId: string, feedId: string) {
+    const [newFollow] = await db
+        .insert(feedFollows)
+        .values({
+            user_id: userId,
+            feed_id: feedId,
+        })
+        .returning();
+        
+    const [result] = await db
+        .select({
+            id: feedFollows.id,
+            createdAt: feedFollows.createdAt,
+            updatedAt: feedFollows.updatedAt,
+            userId: feedFollows.user_id,
+            feedId: feedFollows.feed_id,
+
+            userName: users.name,
+            feedName: feeds.name,
+        })
+        .from(feedFollows)
+        .innerJoin(users, eq(feedFollows.user_id, users.id))
+        .innerJoin(feeds, eq(feedFollows.feed_id, feeds.id))
+        .where(eq(feedFollows.id, newFollow.id));
+
+    return result;
+}
+
+export async function getFeedFollowsForUser(userId: string) {
+    const result = await db
+        .select({
+            id: feedFollows.id,
+            createdAt: feedFollows.createdAt,
+            updatedAt: feedFollows.updatedAt,
+            feedName: feeds.name,
+            userName: users.name,
+        })
+        .from(feedFollows)
+        .innerJoin(users, eq(feedFollows.user_id, users.id))
+        .innerJoin(feeds, eq(feedFollows.feed_id, feeds.id))
+        .where(eq(feedFollows.user_id, userId));
 
     return result;
 }
