@@ -1,15 +1,38 @@
 import { setUser,readConfig } from './config';
 import { createUser, deleteAllUsers, getUserByName, getUsers } from './lib/db/queries/user.js';
 import {fetchFeed} from './rss.js';
-import { createFeed,createFeedFollow,getFeedByURL,getFeeds, getFeedFollowsForUser } from './lib/db/queries/feed.js';
-
+import { createFeed,createFeedFollow,getFeedByURL,getFeeds, getFeedFollowsForUser, deleteFeedFollowByURL } from './lib/db/queries/feed.js';
+import { User } from './lib/db/schema.js';
 type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
 
 export type CommandsRegistry = {
     [cmdName: string]: CommandHandler;
 }
 
+export type UserCommandHandler = (cmdName: string,user: User, ...args: string[]) => Promise<void>;
 
+
+export function middlewareLoggedIn(
+    handler: UserCommandHandler
+): CommandHandler {
+
+    return async (cmdName: string, ...args: string[]) => {
+
+        const cfg = readConfig();
+
+        const user = await getUserByName(
+            cfg.currentUserName || ""
+        );
+
+        if (!user) {
+            throw new Error(
+                "No user logged in. Please login first."
+            );
+        }
+
+        await handler(cmdName, user, ...args);
+    };
+}
 
 export async function registerCommand(registry: CommandsRegistry, cmdName: string, handler: CommandHandler){
     registry[cmdName] = handler;
@@ -84,20 +107,13 @@ export async function handlerAgg(cmdName: string, ...args: string[]){
     console.log(JSON.stringify(feed, null, 2));
 }
 
-export async function handlerAddFeed(cmdName: string, ...args: string[]){
+export async function handlerAddFeed(cmdName: string,user:User, ...args: string[]){
     if(args.length < 2){
         throw new Error("Usage: addfeed <name> <url>");
     }
 
     const name = args[0];
     const url = args[1];
-
-    const cfg = readConfig();
-    const user = await getUserByName(cfg.currentUserName || "");
-
-    if(!user){
-        throw new Error("No user logged in. Please login first.");
-    }
 
     const feed = await createFeed(name, url, user.id);
 
@@ -125,16 +141,11 @@ export async function handlerFeeds(cmdName: string, ...args: string[]){
     }
 }
 
-export async function handlerFollowFeed(cmdName: string, ...args: string[]){
+export async function handlerFollowFeed(cmdName: string,user: User, ...args: string[]){
     if(args.length < 1){
         throw new Error("Usage: followfeed <feed_url>");
     }
 
-    const cfg = readConfig();
-    const user = await getUserByName(cfg.currentUserName || "");
-    if(!user){
-        throw new Error("No user logged in. Please login first.");
-    }
 
     const feed = await getFeedByURL(args[0]);
 
@@ -150,13 +161,7 @@ export async function handlerFollowFeed(cmdName: string, ...args: string[]){
 }
 
 
-export async function handlerFollowing(cmdName: string, ...args: string[]){
-    const cfg = readConfig();
-    const user = await getUserByName(cfg.currentUserName || "");
-
-    if(!user){
-        throw new Error("No user logged in. Please login first.");
-    }
+export async function handlerFollowing(cmdName: string,user: User, ...args: string[]){
 
     const follows = await getFeedFollowsForUser(user.id);
     
@@ -164,4 +169,15 @@ export async function handlerFollowing(cmdName: string, ...args: string[]){
         console.log(follow.feedName);
     }
 
+}
+
+export async function handlerUnfollow(cmdName: string,user: User, ...args: string[]){
+    if(args.length < 1){
+        throw new Error("Usage: unfollow <feed_url>");
+    }
+
+
+    await deleteFeedFollowByURL(user.id, args[0]);
+
+    console.log(`Unfollowed feed with URL ${args[0]} for user ${user.name}`);
 }
