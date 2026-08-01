@@ -1,7 +1,7 @@
 import { setUser,readConfig } from './config';
 import { createUser, deleteAllUsers, getUserByName, getUsers } from './lib/db/queries/user.js';
 import {fetchFeed} from './rss.js';
-import { createFeed,createFeedFollow,getFeedByURL,getFeeds, getFeedFollowsForUser, deleteFeedFollowByURL } from './lib/db/queries/feed.js';
+import { createFeed,createFeedFollow,getFeedByURL,getFeeds, getFeedFollowsForUser, deleteFeedFollowByURL, getNextFeedToFetch, markFeedFetched } from './lib/db/queries/feed.js';
 import { User } from './lib/db/schema.js';
 type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
 
@@ -103,8 +103,42 @@ export async function handlerUsers(cmdName: string, ...args: string[]){
 }
 
 export async function handlerAgg(cmdName: string, ...args: string[]){
-    const feed = await fetchFeed("https://www.wagslane.dev/index.xml");
-    console.log(JSON.stringify(feed, null, 2));
+
+    if(args.length < 1){
+        throw new Error("Usage: agg <time_between_reqs>");
+    }
+
+    const duration = parseDuration(args[0]);
+
+    console.log(
+        `Collecting feeds every ${args[0]}`
+    );
+
+    await scrapeFeeds();
+
+    const interval = setInterval(()=>{
+
+        scrapeFeeds()
+            .catch(console.error);
+
+    }, duration);
+
+
+    await new Promise<void>((resolve)=>{
+
+        process.on("SIGINT",()=>{
+
+            console.log(
+              "Shutting down feed aggregator..."
+            );
+
+            clearInterval(interval);
+
+            resolve();
+
+        });
+
+    });
 }
 
 export async function handlerAddFeed(cmdName: string,user:User, ...args: string[]){
@@ -180,4 +214,60 @@ export async function handlerUnfollow(cmdName: string,user: User, ...args: strin
     await deleteFeedFollowByURL(user.id, args[0]);
 
     console.log(`Unfollowed feed with URL ${args[0]} for user ${user.name}`);
+}
+
+async function scrapeFeeds(){
+    const feed = await getNextFeedToFetch();
+    if(!feed){
+        console.log("No feeds to fetch");
+        return;
+    }
+    console.log(`Fetching feed: ${feed.name}`);
+
+    try{
+        const rss = await fetchFeed(feed.url);
+
+        await markFeedFetched(feed.id);
+
+        for(const item of rss.channel.item){
+            console.log(`* ${item.title}`);
+            console.log(`  ${item.link}`);
+        }
+    } catch (error) {
+        console.error(`Error fetching feed: ${feed.name}`);
+        console.error(error);
+    }
+
+}
+
+function parseDuration(durationStr:string):number {
+
+    const regex = /^(\d+)(ms|s|m|h)$/;
+
+    const match = durationStr.match(regex);
+
+    if(!match){
+        throw new Error("Invalid duration");
+    }
+
+
+    const amount = Number(match[1]);
+    const unit = match[2];
+
+
+    switch(unit){
+        case "ms":
+            return amount;
+
+        case "s":
+            return amount * 1000;
+
+        case "m":
+            return amount * 60 * 1000;
+
+        case "h":
+            return amount * 60 * 60 * 1000;
+    }
+
+    return 0;
 }
