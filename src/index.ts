@@ -13,7 +13,8 @@ import {
     handlerFollowFeed,
     handlerFollowing,
     middlewareLoggedIn,
-    handlerUnfollow
+    handlerUnfollow,
+    handlerBrowse,
 } from './commands.js';
 
 
@@ -32,6 +33,7 @@ async function main() {
         await registerCommand(registry, 'follow', middlewareLoggedIn(handlerFollowFeed));
         await registerCommand(registry, 'following', middlewareLoggedIn(handlerFollowing));
         await registerCommand(registry, 'unfollow', middlewareLoggedIn(handlerUnfollow));
+        await registerCommand(registry, 'browse', middlewareLoggedIn(handlerBrowse));
 
         const args = process.argv.slice(2);
 

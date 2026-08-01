@@ -3,6 +3,7 @@ import { createUser, deleteAllUsers, getUserByName, getUsers } from './lib/db/qu
 import {fetchFeed} from './rss.js';
 import { createFeed,createFeedFollow,getFeedByURL,getFeeds, getFeedFollowsForUser, deleteFeedFollowByURL, getNextFeedToFetch, markFeedFetched } from './lib/db/queries/feed.js';
 import { User } from './lib/db/schema.js';
+import { createPost, getPostsForUser } from './lib/db/queries/post';
 type CommandHandler = (cmdName: string, ...args: string[]) => Promise<void>;
 
 export type CommandsRegistry = {
@@ -230,8 +231,13 @@ async function scrapeFeeds(){
         await markFeedFetched(feed.id);
 
         for(const item of rss.channel.item){
-            console.log(`* ${item.title}`);
-            console.log(`  ${item.link}`);
+            await createPost(
+                item.title,
+                item.link,
+                item.description || null,
+                item.pubDate ? new Date(item.pubDate) : null,
+                feed.id
+            );
         }
     } catch (error) {
         console.error(`Error fetching feed: ${feed.name}`);
@@ -270,4 +276,22 @@ function parseDuration(durationStr:string):number {
     }
 
     return 0;
+}
+
+export async function handlerBrowse(cmdName: string,user: User, ...args: string[]){
+    let limit = 2;
+
+    if(args.length > 0){
+        limit = parseInt(args[0]);
+    }
+
+    const posts = await getPostsForUser(user.id, limit);
+
+    for(const post of posts){
+        console.log(`* Title: ${post.title}`);
+        console.log(`  URL: ${post.url}`);
+        console.log(`  Description: ${post.description}`);
+        console.log(`  Published At: ${post.publishedAt}`);
+        console.log(`  Feed Name: ${post.feedName}`);
+    }
 }
